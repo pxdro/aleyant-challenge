@@ -413,7 +413,8 @@ h3 { font-size: 1.46rem; letter-spacing: -.024em; line-height: 1.16; }
 .account-card h1 { font-size: clamp(1.95rem, 4.5vw, 2.7rem); margin-bottom: 21px; }
 .account-link { margin-top: 19px; }
 .stacked-form { display: grid; gap: 13px; }
-.stacked-form label { display: grid; color: var(--ink); gap: 5px; font-weight: 620; min-width: 0; }
+.form-field, .stacked-form label { display: grid; gap: 5px; min-width: 0; }
+.stacked-form label { color: var(--ink); font-weight: 620; }
 .stacked-form input, .stacked-form textarea, .stacked-form select {
   background: white;
   min-height: 43px;

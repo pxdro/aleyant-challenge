@@ -47,13 +47,13 @@ test('the published admin creates, renames, moves, edits and deletes catalog rec
   try {
     await admin.getByRole('button', { name: 'Add category' }).click()
     const createCategory = admin.getByRole('dialog', { name: 'Add category' })
-    await createCategory.getByLabel('Name').fill(createdCategory)
+    await createCategory.getByRole('textbox', { name: 'Name', exact: true }).fill(createdCategory)
     await submit(admin, createCategory, 'POST', /^\/api\/categories$/, evidence, 201, () => { categoryName = createdCategory })
     await expect(admin.getByText(createdCategory, { exact: true })).toBeVisible()
 
     await admin.getByRole('button', { name: `Rename category ${createdCategory}` }).click()
     const rename = admin.getByRole('dialog', { name: 'Rename category' })
-    await rename.getByLabel('Name').fill(renamedCategory)
+    await rename.getByRole('textbox', { name: 'Name', exact: true }).fill(renamedCategory)
     await submit(admin, rename, 'PUT', /\/api\/categories\/[^/]+\/name$/, evidence, 204, () => { categoryName = renamedCategory })
     await expect(admin.getByText(renamedCategory, { exact: true })).toBeVisible()
 
@@ -65,7 +65,7 @@ test('the published admin creates, renames, moves, edits and deletes catalog rec
 
     await admin.getByRole('button', { name: 'Add product' }).click()
     const createProduct = admin.getByRole('dialog', { name: 'Add product' })
-    await createProduct.getByLabel('Name').fill(productName)
+    await createProduct.getByRole('textbox', { name: 'Name', exact: true }).fill(productName)
     await createProduct.getByLabel('Description').fill('A test stock item with no image.')
     await createProduct.getByLabel('Price range').fill('$20 - $30')
     await createProduct.getByLabel('Destination category').selectOption({ label: `Print Products / ${renamedCategory}` })

@@ -92,29 +92,29 @@ onScopeDispose(() => controller.abort())
         </label>
       </template>
 
-      <label v-if="selectParent">
-        Parent category
-        <select v-model="fields.parentId" :disabled="pending">
+      <div v-if="selectParent" class="form-field">
+        <label for="action-parent">Parent category</label>
+        <select id="action-parent" v-model="fields.parentId" :disabled="pending">
           <option value="">Top level</option>
           <option v-for="category in categories" :key="category.id" :value="category.id">{{ category.label }}</option>
         </select>
-      </label>
+      </div>
 
-      <label v-if="selectCategory">
-        Destination category
-        <select v-model="fields.categoryId" required :disabled="pending">
+      <div v-if="selectCategory" class="form-field">
+        <label for="action-category">Destination category</label>
+        <select id="action-category" v-model="fields.categoryId" required :disabled="pending">
           <option disabled value="">Select a category</option>
           <option v-for="category in categories" :key="category.id" :value="category.id">{{ category.label }}</option>
         </select>
-      </label>
+      </div>
 
-      <label v-if="kind === 'change-role'">
-        Role
-        <select v-model="fields.role" :disabled="pending">
+      <div v-if="kind === 'change-role'" class="form-field">
+        <label for="action-role">Role</label>
+        <select id="action-role" v-model="fields.role" :disabled="pending">
           <option>User</option>
           <option>Admin</option>
         </select>
-      </label>
+      </div>
 
       <div v-if="errorMessage" class="form-error" role="alert">
         <p>{{ errorMessage }}</p>
