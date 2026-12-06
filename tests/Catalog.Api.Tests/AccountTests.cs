@@ -45,6 +45,28 @@ public sealed class AccountTests(SqlServerFixture fixture)
     }
 
     [Fact]
+    public async Task Register_ConcurrentNormalizedEmail_CreatesOneAccountAndRejectsTheOther()
+    {
+        await using var host = fixture.NewHost();
+        using var visitor = host.CreateClient();
+        var results = await Task.WhenAll(
+            visitor.PostAsJsonAsync("/api/auth/register", new { email = "Concurrent@example.com", password = TestPassword }),
+            visitor.PostAsJsonAsync("/api/auth/register", new { email = "concurrent@EXAMPLE.com", password = TestPassword }));
+        using var first = results[0];
+        using var second = results[1];
+        Assert.Equal(new[] { HttpStatusCode.Created, HttpStatusCode.Conflict }, results.Select(result => result.StatusCode).Order());
+        await AssertProblemAsync(HttpStatusCode.Conflict, "duplicate_email",
+            results.Single(result => result.StatusCode == HttpStatusCode.Conflict));
+
+        using var bob = await AsBobAsync(host);
+        using var directory = await bob.GetAsync("/api/admin/users");
+        Assert.Equal(HttpStatusCode.OK, directory.StatusCode);
+        var stored = Assert.Single((await BodyAsync(directory)).EnumerateArray(), account => string.Equals(
+            account.GetProperty("email").GetString(), "concurrent@example.com", StringComparison.OrdinalIgnoreCase));
+        Assert.Equal("User", stored.GetProperty("role").GetString());
+    }
+
+    [Fact]
     public async Task AccountAccess_PromotedDemotedAndDeleted_RejectsOldTickets()
     {
         await using var host = fixture.NewHost();
@@ -78,6 +100,8 @@ public sealed class AccountTests(SqlServerFixture fixture)
         Assert.Equal(HttpStatusCode.NoContent, demoted.StatusCode);
         using var staleAdmin = await asAdmin.GetAsync("/api/admin/users");
         Assert.Equal(HttpStatusCode.Forbidden, staleAdmin.StatusCode);
+        using var returnedToUser = await oldUser.GetAsync("/api/auth/me");
+        Assert.Equal(HttpStatusCode.Forbidden, returnedToUser.StatusCode);
 
         await SignInAsync(oldUser, email, "User");
         using var deleted = await bob.DeleteAsync($"/api/admin/users/{id}");

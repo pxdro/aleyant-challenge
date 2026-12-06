@@ -51,6 +51,56 @@ public sealed class CatalogTests(SqlServerFixture fixture)
     }
 
     [Fact]
+    public async Task ReadCatalog_InterleavedCategoryAndProductWrite_ReturnsOneCoherentView()
+    {
+        await using var host = fixture.NewHost();
+        using var visitor = host.CreateClient();
+        var initial = await ReadAsync(visitor);
+        var beforeCategory = IdOf(initial, "categories", "Business Essentials");
+        var product = IdOf(initial, "products", "Business Cards");
+        var afterCategory = Guid.NewGuid();
+
+        await using var blocker = await host.ConnectAsync();
+        await using var observer = await host.ConnectAsync();
+        await using var writer = await host.ConnectAsync();
+        await using var blockerTransaction = (SqlTransaction)await blocker.BeginTransactionAsync();
+        await using var lockProducts = new SqlCommand(
+            "SELECT TOP (1) Id FROM Products WITH (TABLOCKX, HOLDLOCK);", blocker, blockerTransaction);
+        Assert.IsType<Guid>(await lockProducts.ExecuteScalarAsync());
+
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        var pendingRead = visitor.GetAsync("/api/catalog", deadline.Token);
+        var readerSessionId = await WaitForBlockedSessionAsync(observer, blocker.ServerProcessId, deadline.Token);
+
+        // The reader is waiting on Products. This write must wait for its retained locks on Categories.
+        await using var move = new SqlCommand("""
+            SET XACT_ABORT ON;
+            BEGIN TRANSACTION;
+            INSERT INTO Categories (Id, Name) VALUES (@CategoryId, 'Concurrent destination');
+            UPDATE Products SET CategoryId = @CategoryId WHERE Id = @ProductId;
+            COMMIT;
+            """, writer);
+        move.Parameters.Add("@CategoryId", SqlDbType.UniqueIdentifier).Value = afterCategory;
+        move.Parameters.Add("@ProductId", SqlDbType.UniqueIdentifier).Value = product;
+        var pendingWrite = move.ExecuteNonQueryAsync(deadline.Token);
+        Assert.Equal(writer.ServerProcessId, await WaitForBlockedSessionAsync(observer, readerSessionId, deadline.Token));
+
+        await blockerTransaction.RollbackAsync(deadline.Token);
+        using var read = await pendingRead;
+        Assert.Equal(HttpStatusCode.OK, read.StatusCode);
+        var before = await BodyAsync(read);
+        await pendingWrite;
+        var after = await ReadAsync(visitor);
+
+        AssertCoherent(before);
+        AssertCoherent(after);
+        Assert.Equal(beforeCategory, Named(before, "products", "Business Cards").GetProperty("categoryId").GetGuid());
+        Assert.DoesNotContain(before.GetProperty("categories").EnumerateArray(), row => row.GetProperty("id").GetGuid() == afterCategory);
+        Assert.Equal(afterCategory, Named(after, "products", "Business Cards").GetProperty("categoryId").GetGuid());
+        Assert.Equal(afterCategory, IdOf(after, "categories", "Concurrent destination"));
+    }
+
+    [Fact]
     public async Task MoveProduct_BusinessCards_ChangesOnlyMembershipAndBroadcastsCommittedState()
     {
         await using var host = fixture.NewHost();
@@ -289,6 +339,33 @@ public sealed class CatalogTests(SqlServerFixture fixture)
 
     internal static Guid IdOf(JsonElement catalog, string collection, string name) =>
         Named(catalog, collection, name).GetProperty("id").GetGuid();
+
+    private static void AssertCoherent(JsonElement response)
+    {
+        var categories = response.GetProperty("categories").EnumerateArray()
+            .Select(row => row.GetProperty("id").GetGuid()).ToHashSet();
+        Assert.All(response.GetProperty("products").EnumerateArray(),
+            row => Assert.Contains(row.GetProperty("categoryId").GetGuid(), categories));
+    }
+
+    private static async Task<int> WaitForBlockedSessionAsync(SqlConnection observer, int blocker, CancellationToken cancellationToken)
+    {
+        await using var query = new SqlCommand("""
+            SELECT TOP (1) CONVERT(int, session_id)
+            FROM sys.dm_exec_requests
+            WHERE database_id = DB_ID() AND blocking_session_id = @Blocker AND wait_type LIKE 'LCK[_]M[_]%';
+            """, observer);
+        query.Parameters.Add("@Blocker", SqlDbType.Int).Value = blocker;
+        while (true)
+        {
+            if (await query.ExecuteScalarAsync(cancellationToken) is int sessionId)
+            {
+                return sessionId;
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(40), cancellationToken);
+        }
+    }
 
     private static string?[] ProductNames(JsonElement catalog) =>
         catalog.GetProperty("products").EnumerateArray().Select(row => row.GetProperty("name").GetString()).Order().ToArray();

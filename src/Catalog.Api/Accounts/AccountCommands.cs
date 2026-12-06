@@ -22,7 +22,6 @@ internal sealed class AccountCommands(CatalogDbContext db, UserManager<Account> 
         var password = GetPassword(credentials.Password);
 
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        await SqlLocks.AccountsAsync(db, cancellationToken);
         var account = await CreateAsync(email, password, AccountRoles.User);
         await transaction.CommitAsync(cancellationToken);
         return Results.Json(new AccountResponse(account.Id, email, AccountRoles.User), statusCode: 201);

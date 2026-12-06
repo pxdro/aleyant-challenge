@@ -37,13 +37,13 @@ public sealed class SqlServerFixture : IAsyncLifetime
 
     public Task DisposeAsync() => _container.DisposeAsync().AsTask();
 
-    internal CatalogHost NewHost(bool bootstrap = true)
+    internal CatalogHost NewHost()
     {
         var connection = new SqlConnectionStringBuilder(_container.GetConnectionString())
         {
             InitialCatalog = $"catalog_test_{Guid.NewGuid():N}"
         };
-        return new CatalogHost(connection.ConnectionString, bootstrap);
+        return new CatalogHost(connection.ConnectionString);
     }
 
     internal static async Task<HttpClient> AsBobAsync(CatalogHost host)

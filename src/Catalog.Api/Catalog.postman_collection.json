@@ -2,7 +2,7 @@
   "info": {
     "name": "Aleyant Catalog API",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "description": "Set bobPassword, reviewUserEmail, and reviewUserPassword in a local Postman environment. Keep credentials and bearer tokens in that environment. Run individual requests against a dedicated local catalog. Create operations set the resource IDs used by later requests."
+    "description": "Set bobPassword, reviewUserEmail, and reviewUserPassword as local values in a dedicated Postman environment. Clear bearerToken before sharing or exporting that environment. Run individual requests against a dedicated local catalog. Create operations set the resource IDs used by later requests."
   },
   "variable": [
     {
@@ -530,7 +530,7 @@
                 "login"
               ]
             },
-            "description": "Set bobPassword from your local bootstrap environment. A successful request stores the bearer in the current Postman environment.",
+            "description": "Set bobPassword from your local bootstrap environment. The request clears the previous bearer before attempting login. A successful login stores the new bearer as a local value in the current Postman environment.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"email\": \"{{bobEmail}}\",\n  \"password\": \"{{bobPassword}}\"\n}",
@@ -542,6 +542,15 @@
             }
           },
           "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.unset(\"bearerToken\");"
+                ]
+              }
+            },
             {
               "listen": "test",
               "script": {
