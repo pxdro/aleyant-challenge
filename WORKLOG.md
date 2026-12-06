@@ -1,7 +1,7 @@
 # Challenge work log
 
 The suggested timebox is 3 to 4 hours from the first recorded planning activity on 2026-12-06 at 10:09:14 UTC-03:00 (America/Sao_Paulo).
-Elapsed time is wall-clock time across planning, implementation, review, and validation.
+Elapsed time counts wall-clock time across planning, implementation, review, and validation, excluding the recorded pause for the Codex usage limit.
 Parallel work will be recorded by task and counted once toward elapsed time.
 
 ## Planning
@@ -81,3 +81,15 @@ Parallel work will be recorded by task and counted once toward elapsed time.
 - From 12:06:28 to 12:07:40 UTC-03:00, Local delivery delegated an independent context check. It confirmed the package boundaries and asked for restart evidence that explicitly exercises a renamed seed item and a change to Bob while a second Admin exists. Local delivery updated the reviewer walkthrough.
 - 12:07:55 UTC-03:00. The first Compose package built from the working tree. SQL reported healthy and had no host port. The app was bound to 127.0.0.1:18088 and served the seeded catalog and four SPA routes with HTTP 200. This preflight included working changes. It is not the clean revision proof.
 - At about 12:08 UTC-03:00, Backend identified that the framework produced a valid 415 Problem Details response from binding without the expected application code. It added the standard code in Problem Details, confirmed the migration matches the current model, and passed all 15 Release tests on real SQL Server in 43 seconds. The planner committed the API and tests as e4975cd.
+- 2026-12-06 12:09:24 -03:00. The planner fixed integrated candidate cdf5c06 for clean-archive and browser proof. Backend began the independent correctness lens on e4975cd, using the slot freed by the delivery collector. Local delivery started the clean-install handoff. Frontend has its candidate and will resume when the test app is available.
+- 12:09:06 to 12:10:59 UTC-03:00. The Backend correctness reviewer ran the 15 SQL-backed checks independently and reported no functional defect and two coverage suggestions. The design reviewer finished at 12:12:37 and flagged two design questions for the judge. The builder retained the original reports and started the simplicity lens.
+- 12:11:33 UTC-03:00. Local delivery brought up the app from a clean archive of cdf5c06 in a fresh project and volume. It confirmed SQL Server build 16.0.4315.2 with no published SQL port. A PowerShell evidence collector hit an HTTP body conversion issue before writes. The builder corrected the collector without modifying product code and resumed on the same volume.
+- 12:12:21 UTC-03:00. A separate project and new volume for browser QA were healthy at 127.0.0.1:18089 with the same app image (sha256:ae1499a31015bd6a4c41dde56f56d4f22f54dc7579ab7be52310f8a7d526767c) and a clean 7-category, 11-product seed. QA credentials were passed by a local environment file outside Git.
+- 12:13:42 UTC-03:00. Backend finished its standalone HTTP evidence on e4975cd. It decoded Problem Details as UTF-8 when PowerShell treated the body as bytes. The app already returned 409 last_admin. The repeated smoke recorded the successful product move, authorization changes, seeded counts, and stable 415 code. Independent grading remained pending.
+- 12:13:46 UTC-03:00. Local delivery recorded restart evidence from cdf5c06. The app container changed, the SQL container and volume matched, Business Cards remained renamed and in the destination, and Bob remained a User with the same ID. The old ticket was refused and a new sign-in succeeded. The builder paused after stopping its obsolete preview, leaving both evidence environments up.
+- The planner resumed Frontend on its separate Compose environment while Backend continued independent review.
+
+## Usage-limit pause and resumption
+
+- 2026-12-06 12:17 UTC-03:00. Development paused when the Codex five-hour usage window ran low and the builder turns hit the limit. Active challenge time was approximately 02:07:46, calculated using 12:17:00 as the minute boundary. The integrated candidate was cdf5c06. The browser suite passed six of seven tests, including SignalR. The remaining admin test exposed an ambiguous form label. Frontend left its label fix and updated test in the workspace after a successful build. Backend review was in progress and Local delivery was waiting for independent review and grading.
+- 2026-12-06 16:50:43 UTC-03:00. Pedro reported the reset and asked to resume the same builders where possible. The approximately 04:33:43 pause is excluded from the active challenge clock. The revised three- and four-hour checkpoints are 17:42:57 and 18:42:57 UTC-03:00. Pedro asked us to pause again at 10 percent remaining in the five-hour window.
