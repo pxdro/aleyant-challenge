@@ -60,11 +60,34 @@
 - Measure catalog sizes and access patterns before choosing pagination, caches, a hierarchy index, or a SignalR scale-out mechanism.
   The local design reads the small catalog within a single application instance.
 
+## Future improvements
+
+### Security
+
+- Require email verification for newly registered accounts.
+- Add a refresh-token flow with rotation and revocation.
+- Rate-limit the login and registration endpoints.
+
+### Performance
+
+- Paginate product results from `GET /api/catalog` while preserving category filters.
+- Expire and purge old `CreationReceipts` after a documented window for idempotent retries.
+- Replace the global catalog write lock with optimistic concurrency that preserves category tree invariants.
+- Add a SignalR backplane to propagate catalog updates across app instances.
+
+### Reliability
+
+- Add application liveness and readiness health checks and expose observability metrics.
+
+### Cleanliness
+
+- Replace `Catalog.postman_collection.json` with an OpenAPI specification and add Scalar if interactive documentation is needed.
+
 ## AI use
 
 AI assisted with reading the brief, comparing options, drafting implementation and tests, and running independent reviews.
 Separate builders worked on the API, Vue UI, and delivery, and the planner coordinated the shared contract.
 Pedro chose the stack, category deletion rule, multi-category behavior, public access, and account scope.
 Pedro's manual review identified the need to keep sign-in through a page reload.
-Pedro runs the integrated reviewer walkthrough before deciding whether to accept the app.
+Pedro reviewed the Backend code and approved the integrated build after a second manual QA pass.
 See [WORKLOG.md](WORKLOG.md) for implementation and verification evidence.
