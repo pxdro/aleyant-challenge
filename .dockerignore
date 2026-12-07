@@ -6,3 +6,10 @@
 **/obj
 **/test-results
 **/playwright-report
+**/TestResults
+**/.vs
+**/*.suo
+**/*.user
+**/*.log
+src/Catalog.Api/Properties/launchSettings.json
+Aleyant FullStack Engineering Challenge.pdf

@@ -65,15 +65,18 @@
 ### Security
 
 - Require email verification for newly registered accounts.
-- Add a refresh-token flow with rotation and revocation.
+- Expose the password policy through an API endpoint so the registration form renders guidance from the same policy the server enforces.
+- Move session credentials from `sessionStorage` to `HttpOnly` cookies and add refresh-token rotation and revocation.
 - Rate-limit the login and registration endpoints.
 
 ### Performance
 
 - Paginate product results from `GET /api/catalog` while preserving category filters.
+  Show the pages as an infinite-scroll product grid in the storefront.
 - Expire and purge old `CreationReceipts` after a documented window for idempotent retries.
 - Replace the global catalog write lock with optimistic concurrency that preserves category tree invariants.
 - Add a SignalR backplane to propagate catalog updates across app instances.
+- Coalesce overlapping catalog reads triggered by SignalR events, reconnects, and fallback refreshes.
 
 ### Reliability
 
@@ -82,6 +85,7 @@
 ### Cleanliness
 
 - Replace `Catalog.postman_collection.json` with an OpenAPI specification and add Scalar if interactive documentation is needed.
+- Use PrimeVue components consistently for forms, dialogs, and other UI controls.
 
 ## AI use
 
@@ -89,5 +93,5 @@ AI assisted with reading the brief, comparing options, drafting implementation a
 Separate builders worked on the API, Vue UI, and delivery, and the planner coordinated the shared contract.
 Pedro chose the stack, category deletion rule, multi-category behavior, public access, and account scope.
 Pedro's manual review identified the need to keep sign-in through a page reload.
-Pedro reviewed the Backend code and approved the integrated build after a second manual QA pass.
+Pedro reviewed the Backend and Frontend code and approved the integrated build after a second manual QA pass.
 See [WORKLOG.md](WORKLOG.md) for implementation and verification evidence.
