@@ -147,3 +147,25 @@ Parallel work will be recorded by task and counted once toward elapsed time.
 - 22:27:25 to 22:30:50 UTC-03:00. An independent reviewer audited the published dfe4752 history and local refs. The 21 published commits contained 110 unique blobs across 66 paths. Pattern and file-type checks found no real secrets or binary artifacts in the published branch. The audit identified 12 local artifacts that lacked ignore coverage and found a Git author/committer email in commit metadata. The private GitHub repo has the same main revision. The planner asked Pedro to choose how to handle the existing author email because removing it from the branch requires changing published commit IDs.
 - The planner updated the Git and Docker ignore rules for IDE artifacts, local launch settings, logs, test output, and the source PDF. Git excluded the 11 representative paths checked, preserved the blank .env.example in source control, and showed zero ignored files already tracked. A synthetic Docker Buildx test excluded all seven fixture artifacts and preserved its control file.
 - 2026-12-06 22:31:40 -03:00. Pedro confirmed that his author email may remain in the private repository and approved publishing the audit fixes with the existing history. A direct check of the remote returned only refs/heads/main and no tags.
+
+## Project closeout
+
+Closed on 2026-12-06 22:33:42 -03:00 (America/Sao_Paulo).
+**Total challenge time: 03:45:54.** The total uses the recorded wall-clock windows and excludes the pauses between them.
+
+| Activity | Start (UTC-03:00) | End (UTC-03:00) | Elapsed |
+| --- | --- | --- | --- |
+| Planning and initial build | 10:09:14 | 12:17:00 | 02:07:46 |
+| Resumed build, review, and automated checks | 16:50:43 | 17:11:05 | 00:20:22 |
+| Manual review and QA window | 17:14:47 | 17:50:30 | 00:35:43 |
+| Final review, QA, publication, and cleanup | 21:51:39 | 22:33:42 | 00:42:03 |
+
+Parallel work counts once.
+The first pause was recorded to the minute, and the exact hands-on duration of the manual review was not measured.
+The manual review row uses the interval from local app readiness to Pedro's report.
+Delivery, reviews, and validation were complete within the four-hour suggested timebox by this accounting.
+
+Pedro accepted the integrated build after manual QA and reviewed the Backend and Frontend code.
+The final published application matches the accepted 0e3d7a0 build.
+Subsequent commits documented the decisions, clarified the reviewer setup, and excluded local artifacts.
+The release is on main in the private GitHub repository pxdro/aleyant-challenge.
