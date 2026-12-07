@@ -95,6 +95,7 @@ dotnet test tests/Catalog.Api.Tests/Catalog.Api.Tests.csproj --configuration Rel
 
 The browser tests require Node.js 24 and a dedicated Compose stack with a fresh database.
 Copy `.env.example` to `.env.playwright` and set distinct local passwords and a free `APP_PORT`, such as `8081`.
+Use a shell without exported `APP_PORT`, `BOB_PASSWORD`, or `MSSQL_SA_PASSWORD` so Compose reads these values from `.env.playwright`.
 Start it from the repository root with a project name that differs from your reviewer stack.
 
 ```sh
@@ -110,6 +111,8 @@ npm ci
 npx playwright install chromium
 npm run test:e2e
 ```
+
+On a minimal Linux host, use `npx playwright install --with-deps chromium` to install Chromium and its system dependencies.
 
 From the repository root, remove the test stack and its disposable volume when finished.
 Use the same project name you used to start it.
