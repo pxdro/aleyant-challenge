@@ -1,5 +1,5 @@
 export class RequestError extends Error {
-  constructor(readonly status: number, readonly code?: string, readonly fields?: Record<string, string[]>) {
+  constructor(readonly status: number, readonly code?: string) {
     super(`Request failed (${status})`)
   }
 }
@@ -11,7 +11,7 @@ export async function request<T>(path: string, options: RequestInit = {}, token?
   const response = await fetch(path, { ...options, headers, cache: 'no-store', redirect: 'error' })
 
   if (!response.ok) {
-    let problem: { code?: string; errors?: Record<string, string[]> } | undefined
+    let problem: { code?: string } | undefined
     if (response.headers.get('content-type')?.includes('json')) {
       try {
         problem = await response.json()
@@ -21,7 +21,7 @@ export async function request<T>(path: string, options: RequestInit = {}, token?
     }
     const correlation = response.headers.get('x-correlation-id') ?? response.headers.get('traceparent')
     if (correlation) console.warn('Request failed', response.status, correlation)
-    throw new RequestError(response.status, problem?.code, problem?.errors)
+    throw new RequestError(response.status, problem?.code)
   }
 
   if (response.status === 204) return undefined as T

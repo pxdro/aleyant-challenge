@@ -19,7 +19,6 @@ function failure(error: unknown) {
     if (error.status === 401) return 'The email or password is incorrect.'
     if (error.code === 'duplicate_email' || error.status === 409) return 'An account already exists for this email.'
     if (error.status === 400) return 'Check your email and the password requirements, then try again.'
-    if (error.status === 429) return 'Too many attempts. Wait a moment before trying again.'
   }
   return 'The account service is unavailable. Please try again.'
 }
@@ -41,7 +40,9 @@ async function submit() {
       await router.push(role === 'Admin' ? '/admin' : '/')
     }
   } catch (error) {
-    if (!submission.signal.aborted) errorMessage.value = failure(error)
+    if (!submission.signal.aborted && !(error instanceof DOMException && error.name === 'AbortError')) {
+      errorMessage.value = failure(error)
+    }
   } finally {
     if (controller === submission) pending.value = false
   }

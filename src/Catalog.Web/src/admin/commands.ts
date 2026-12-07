@@ -112,7 +112,7 @@ const errors: Readonly<Record<string, string>> = {
   duplicate_category_name: 'A category already uses this name.',
   category_not_empty: 'Move or remove this category’s products and subcategories before deleting it.',
   category_cycle: 'A category cannot move into itself or one of its subcategories.',
-  category_depth_exceeded: 'That move or creation would exceed the maximum of 10 category levels.',
+  category_depth_exceeded: 'That move or creation would make the category hierarchy too deep.',
   create_id_conflict: 'This submission conflicts with an earlier creation. Cancel, check the catalog, and start again.',
   catalog_busy: 'The catalog is busy. Your changes are still in this form. Please try again.',
   last_admin: 'Keep at least one administrator before deleting or demoting this account.',

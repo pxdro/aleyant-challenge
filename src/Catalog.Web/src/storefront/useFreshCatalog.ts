@@ -1,12 +1,12 @@
 import { onScopeDispose, ref, watch, type Ref } from 'vue'
 import { useQueryClient } from '@tanstack/vue-query'
-import { readCatalog, useCatalog } from '../catalog/catalog'
+import { useCatalog } from '../catalog/catalog'
 import { RequestError } from '../http'
 import { useLiveCatalog } from './useLiveCatalog'
 
 export function useFreshCatalog(ids: Readonly<Ref<readonly string[]>>) {
   const client = useQueryClient()
-  const { query, key } = useCatalog('storefront', ids)
+  const { options, query, scopeKey } = useCatalog('storefront', ids)
   const openId = ref<string>()
   const validatingId = ref<string>()
   const notice = ref('')
@@ -30,17 +30,14 @@ export function useFreshCatalog(ids: Readonly<Ref<readonly string[]>>) {
 
     while (pending && !stopped) {
       pending = false
-      const requestedKey = key.value
+      const requested = options.value
       const productId = validatingId.value
       try {
         // A pre-existing read may have started before the click or invalidation.
-        await client.cancelQueries({ queryKey: requestedKey, exact: true })
-        if (stopped || requestedKey !== key.value) continue
-        const catalog = await client.fetchQuery({
-          queryKey: requestedKey,
-          queryFn: ({ signal }) => readCatalog(requestedKey[2], signal),
-        })
-        if (stopped || requestedKey !== key.value) continue
+        await client.cancelQueries({ queryKey: requested.queryKey, exact: true })
+        if (stopped || requested !== options.value) continue
+        const catalog = await client.fetchQuery(requested)
+        if (stopped || requested !== options.value) continue
         retryCount = 0
         if (pending) continue
 
@@ -54,7 +51,7 @@ export function useFreshCatalog(ids: Readonly<Ref<readonly string[]>>) {
           else notice.value = 'The product is no longer in your results.'
         }
       } catch (error) {
-        if (stopped || requestedKey !== key.value || pending) continue
+        if (stopped || requested !== options.value || pending) continue
         const transient = !(error instanceof RequestError) || error.status >= 500
         if (transient && retryCount < 2) {
           retryCount += 1
@@ -78,7 +75,7 @@ export function useFreshCatalog(ids: Readonly<Ref<readonly string[]>>) {
     refresh()
   }
 
-  watch(key, () => {
+  watch(options, () => {
     clearTimeout(retryTimer)
     validatingId.value = undefined
     openId.value = undefined
@@ -89,7 +86,7 @@ export function useFreshCatalog(ids: Readonly<Ref<readonly string[]>>) {
   onScopeDispose(() => {
     stopped = true
     clearTimeout(retryTimer)
-    void client.cancelQueries({ queryKey: ['catalog', 'storefront'] })
+    void client.cancelQueries({ queryKey: scopeKey })
   })
 
   return { query, openId, validatingId, notice, inspect, refresh }

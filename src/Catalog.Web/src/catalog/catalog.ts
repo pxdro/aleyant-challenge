@@ -1,5 +1,5 @@
 import { computed, type Ref } from 'vue'
-import { useQuery } from '@tanstack/vue-query'
+import { queryOptions, useQuery } from '@tanstack/vue-query'
 import { request } from '../http'
 
 export interface Category {
@@ -22,19 +22,23 @@ export interface Catalog {
   products: Product[]
 }
 
-export function readCatalog(ids: readonly string[], signal: AbortSignal) {
+function readCatalog(ids: readonly string[], signal: AbortSignal) {
   const query = new URLSearchParams()
   for (const id of ids) query.append('categoryId', id)
   return request<Catalog>(`/api/catalog${query.size ? `?${query}` : ''}`, { signal })
 }
 
 export function useCatalog(scope: string, ids: Readonly<Ref<readonly string[]>>) {
-  const key = computed(() => ['catalog', scope, ids.value] as const)
-  const query = useQuery({
-    queryKey: key,
-    queryFn: ({ signal, queryKey }) => readCatalog(queryKey[2], signal),
+  const scopeKey = ['catalog', scope] as const
+  const options = computed(() => {
+    const selected = ids.value
+    return queryOptions({
+      queryKey: [...scopeKey, selected] as const,
+      queryFn: ({ signal }) => readCatalog(selected, signal),
+    })
   })
-  return { key, query }
+  const query = useQuery(options)
+  return { options, query, scopeKey }
 }
 
 export function categoryPath(id: string, categories: ReadonlyMap<string, Category>) {

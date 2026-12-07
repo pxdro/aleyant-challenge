@@ -21,8 +21,10 @@ const router = createRouter({
   },
 })
 
+const session = createSession()
+
 createApp(App)
-  .provide(sessionKey, createSession())
+  .provide(sessionKey, session)
   .use(router)
   .use(VueQueryPlugin, {
     queryClient: new QueryClient({
@@ -31,3 +33,7 @@ createApp(App)
   })
   .use(PrimeVue, { theme: { preset: Aura, options: { darkModeSelector: false } } })
   .mount('#app')
+
+void router.isReady().then(() => {
+  if (router.currentRoute.value.path !== '/admin') void session.ensureCurrent()
+})

@@ -51,7 +51,7 @@ async function focusAfterClose() {
   <section class="store-hero">
     <div class="site-width hero-content">
       <div>
-        <h1>Print for every<br class="hero-break"> project<span>.</span></h1>
+        <h1>Print for every<br> project<span>.</span></h1>
         <p>Explore business essentials, marketing materials, and specialty print products.</p>
       </div>
       <div class="hero-art" aria-hidden="true">

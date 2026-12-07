@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { business, marketing, openCategories, product, requestPath, signIn, signInAdmin } from './flows'
+import { business, cards, catalogResponse, marketing, openCategories, product, requestPath, signIn, signInAdmin } from './flows'
 
 interface Evidence {
   method: string
@@ -145,6 +145,151 @@ test('the published admin creates, renames, moves, edits and deletes catalog rec
     }
     await visitorContext.close()
     await proof.attach('catalog-administration-requests', { body: JSON.stringify(evidence, null, 2), contentType: 'application/json' })
+  }
+})
+
+test('one uncheck excludes a selected branch that moved under another applied branch', async ({ page: admin, browser, baseURL }, proof) => {
+  const suffix = randomUUID().slice(0, 8)
+  const categoryName = `Proof Reparent ${suffix}`
+  const productName = `Proof Reparent Product ${suffix}`
+  const evidence: Evidence[] = []
+  const visitorContext = await browser.newContext({ baseURL })
+  const visitor = await visitorContext.newPage()
+  let createdCategory = false
+  let createdProduct = false
+
+  try {
+    await signInAdmin(admin)
+    await admin.getByRole('button', { name: 'Add category' }).click()
+    const createCategory = admin.getByRole('dialog', { name: 'Add category' })
+    await createCategory.getByRole('textbox', { name: 'Name', exact: true }).fill(categoryName)
+    await submit(admin, createCategory, 'POST', /^\/api\/categories$/, evidence, 201, () => { createdCategory = true })
+
+    await admin.getByRole('button', { name: 'Add product' }).click()
+    const createProduct = admin.getByRole('dialog', { name: 'Add product' })
+    await createProduct.getByRole('textbox', { name: 'Name', exact: true }).fill(productName)
+    await createProduct.getByLabel('Description').fill('Test product for live category moves.')
+    await createProduct.getByLabel('Price range').fill('$20 - $30')
+    await createProduct.getByLabel('Destination category').selectOption({ label: categoryName })
+    await submit(admin, createProduct, 'POST', /^\/api\/products$/, evidence, 201, () => { createdProduct = true })
+
+    await visitor.goto('/')
+    await expect(product(visitor, productName)).toBeVisible()
+    const initial = await openCategories(visitor)
+    await initial.getByRole('checkbox', { name: 'Business', exact: true }).check()
+    await initial.getByRole('checkbox', { name: categoryName, exact: true }).check()
+    const appliedRead = visitor.waitForResponse(response => catalogResponse(response) &&
+      new URL(response.url()).searchParams.getAll('categoryId').length === 2)
+    await initial.getByRole('button', { name: 'Apply' }).click()
+    await appliedRead
+    const appliedUrl = visitor.url()
+    const appliedSearch = new URL(appliedUrl).search
+
+    await admin.getByRole('button', { name: `Move category ${categoryName}` }).click()
+    const move = admin.getByRole('dialog', { name: 'Move category' })
+    await move.getByLabel('Parent category').selectOption({ label: 'Print Products / Business' })
+    const refreshed = visitor.waitForResponse(response =>
+      catalogResponse(response) && new URL(response.url()).search === appliedSearch,
+    )
+    await submit(admin, move, 'PUT', /\/api\/categories\/[^/]+\/parent$/, evidence)
+    expect((await refreshed).status()).toBe(200)
+    expect(visitor.url()).toBe(appliedUrl)
+
+    const moved = await openCategories(visitor)
+    const movedBranch = moved.getByRole('checkbox', { name: categoryName, exact: true })
+    await expect(movedBranch).toBeHidden()
+    await moved.getByRole('button', { name: 'Expand Business', exact: true }).click()
+    await movedBranch.uncheck()
+    const result = visitor.waitForResponse(response =>
+      catalogResponse(response) && new URL(response.url()).search !== appliedSearch,
+    )
+    await moved.getByRole('button', { name: 'Apply' }).click()
+    const filtered = await result
+    evidence.push({ method: 'GET', path: requestPath(filtered.url()), status: filtered.status() })
+    await expect(product(visitor, productName)).toHaveCount(0)
+    await expect(product(visitor, cards)).toBeVisible()
+    const reopened = await openCategories(visitor)
+    await reopened.getByRole('button', { name: 'Expand Business', exact: true }).click()
+    await expect(reopened.getByRole('checkbox', { name: categoryName, exact: true })).not.toBeChecked()
+  } finally {
+    if (createdProduct || createdCategory) await signInAdmin(admin)
+    if (createdProduct) {
+      await admin.getByRole('button', { name: `Delete product ${productName}` }).click()
+      await submit(admin, admin.getByRole('dialog', { name: 'Delete product' }), 'DELETE', /\/api\/products\/[^/]+$/, evidence)
+    }
+    if (createdCategory) {
+      await admin.getByRole('button', { name: `Delete category ${categoryName}` }).click()
+      await submit(admin, admin.getByRole('dialog', { name: 'Delete category' }), 'DELETE', /\/api\/categories\/[^/]+$/, evidence)
+    }
+    await visitorContext.close()
+    await proof.attach('reparented-branch-requests', { body: JSON.stringify(evidence, null, 2), contentType: 'application/json' })
+  }
+})
+
+test('an uncertain create keeps its draft and replay identifier after an access check fails', async ({ page: admin }, proof) => {
+  const productName = `Proof Retry ${randomUUID().slice(0, 8)}`
+  const evidence: Evidence[] = []
+  const attempts: { requestId: string; status: number }[] = []
+
+  try {
+    await signInAdmin(admin)
+    await admin.route('**/api/products', async route => {
+      const { requestId } = route.request().postDataJSON() as { requestId: string }
+      const response = await route.fetch()
+      attempts.push({ requestId, status: response.status() })
+      if (attempts.length === 1) await route.abort()
+      else await route.fulfill({ response })
+    })
+    await admin.getByRole('button', { name: 'Add product' }).click()
+    const form = admin.getByRole('dialog', { name: 'Add product' })
+    const name = form.getByRole('textbox', { name: 'Name', exact: true })
+    const description = form.getByLabel('Description')
+    const price = form.getByLabel('Price range')
+    const destination = form.getByLabel('Destination category')
+    await name.fill(productName)
+    await description.fill('Test product for an ambiguous creation response.')
+    await price.fill('$20 - $30')
+    await destination.selectOption({ label: 'Print Products / Business / Business Essentials' })
+    const categoryId = await destination.inputValue()
+    await form.getByRole('button', { name: 'Save' }).click()
+    await expect(form.getByRole('alert')).toContainText('The create result could not be confirmed')
+    expect(attempts.map(attempt => attempt.status)).toEqual([201])
+
+    await admin.route('**/api/auth/me', route => route.fulfill({ status: 503 }), { times: 1 })
+    const accessFailure = admin.waitForResponse(response => new URL(response.url()).pathname === '/api/auth/me')
+    await admin.evaluate(() => window.dispatchEvent(new Event('focus')))
+    expect((await accessFailure).status()).toBe(503)
+    evidence.push({ method: 'GET', path: '/api/auth/me', status: 503 })
+    const accessError = admin.getByRole('alert').filter({ hasText: 'Administrator access could not be verified' })
+    await expect(accessError).toBeVisible()
+    await expect(form).toBeHidden()
+    await expect(admin.getByRole('list', { name: 'Users' })).toBeHidden()
+    const accessRecovered = admin.waitForResponse(response => new URL(response.url()).pathname === '/api/auth/me')
+    await accessError.getByRole('button', { name: 'Retry' }).click()
+    expect((await accessRecovered).status()).toBe(200)
+    evidence.push({ method: 'GET', path: '/api/auth/me', status: 200 })
+
+    await expect(form).toBeVisible()
+    await expect(name).toHaveValue(productName)
+    await expect(description).toHaveValue('Test product for an ambiguous creation response.')
+    await expect(price).toHaveValue('$20 - $30')
+    await expect(destination).toHaveValue(categoryId)
+    await submit(admin, form, 'POST', /^\/api\/products$/, evidence)
+    expect(attempts.map(attempt => attempt.status)).toEqual([201, 204])
+    expect(attempts[0].requestId).toBeTruthy()
+    expect(attempts[1].requestId).toBe(attempts[0].requestId)
+    await expect(admin.getByRole('button', { name: `Delete product ${productName}` })).toHaveCount(1)
+  } finally {
+    if (attempts.some(attempt => attempt.status === 201)) {
+      await signInAdmin(admin)
+      const rows = admin.getByRole('button', { name: `Delete product ${productName}`, exact: true })
+      for (let remaining = await rows.count(); remaining > 0; remaining -= 1) {
+        await rows.first().click()
+        await submit(admin, admin.getByRole('dialog', { name: 'Delete product' }), 'DELETE', /\/api\/products\/[^/]+$/, evidence)
+        await expect(rows).toHaveCount(remaining - 1)
+      }
+    }
+    await proof.attach('create-replay-requests', { body: JSON.stringify({ attempts, evidence }, null, 2), contentType: 'application/json' })
   }
 })
 

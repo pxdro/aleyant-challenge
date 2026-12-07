@@ -1,14 +1,15 @@
 <script setup lang="ts">
-import { computed, onScopeDispose, ref } from 'vue'
+import { computed, onScopeDispose, ref, watch } from 'vue'
 import Dialog from 'primevue/dialog'
 import { actionError, actionSubject, actionTitle, initialFields, type Action, type Fields } from './commands'
 
 const props = defineProps<{
   action: Action
   categories: { id: string; label: string }[]
+  available: boolean
   save: (action: Action, fields: Fields, intent: (payload: object) => string, signal: AbortSignal) => Promise<void>
 }>()
-const emit = defineEmits<{ dismiss: []; closed: [] }>()
+const emit = defineEmits<{ closed: [] }>()
 const fields = ref(initialFields(props.action))
 const visible = ref(true)
 const pending = ref(false)
@@ -35,7 +36,7 @@ function intent(payload: object) {
 function close() {
   if (pending.value || !visible.value) return
   visible.value = false
-  emit('dismiss')
+  if (!props.available) emit('closed')
 }
 
 async function submit() {
@@ -53,11 +54,15 @@ async function submit() {
   }
 }
 
+watch(() => props.available, available => {
+  if (!available && !visible.value) emit('closed')
+})
 onScopeDispose(() => controller.abort())
 </script>
 
 <template>
   <Dialog
+    v-if="available"
     :visible="visible"
     :header="title"
     :close-on-escape="!pending"

@@ -8,15 +8,15 @@ import CatalogPanel from './CatalogPanel.vue'
 import UsersPanel from './UsersPanel.vue'
 import { isUserAction, saveAction, type Action, type Fields } from './commands'
 
-const props = defineProps<{ account: Account }>()
+const props = defineProps<{ account: Account; available: boolean }>()
 const session = useSession()
 const client = useQueryClient()
 const generation = session.current.value?.generation
-const scope = `admin-${generation}`
-const { query: catalog } = useCatalog(scope, ref([]))
+const { query: catalog, scopeKey } = useCatalog(`admin-${generation}`, ref([]))
 const directoryKey = ['admin-users', generation] as const
 const users = useQuery({
   queryKey: directoryKey,
+  enabled: computed(() => props.available),
   queryFn: ({ signal }) => session.protectedRequest<Account[]>('/api/admin/users', { signal }),
 })
 const categoryOptions = computed(() => {
@@ -70,7 +70,7 @@ async function save(
     if (!signal.aborted) {
       if (userAction) needsDirectoryRefresh = true
       else needsCatalogRefresh = true
-      void query.refetch()
+      if (props.available) void query.refetch()
     }
     throw error
   }
@@ -83,12 +83,12 @@ async function save(
     return
   }
   notice.value = action.kind.startsWith('delete-') ? 'Deleted.' : 'Changes saved.'
-  void query.refetch()
+  if (props.available) void query.refetch()
 }
 
 onScopeDispose(() => {
   const directory = { queryKey: directoryKey, exact: true }
-  const privateCatalog = { queryKey: ['catalog', scope] }
+  const privateCatalog = { queryKey: scopeKey }
   void client.cancelQueries(directory)
   void client.cancelQueries(privateCatalog)
   client.removeQueries(directory)
@@ -97,7 +97,7 @@ onScopeDispose(() => {
 </script>
 
 <template>
-  <section class="site-width admin-shell">
+  <section v-if="available" class="site-width admin-shell">
     <div class="admin-title">
       <h1>Catalog administration</h1>
       <p class="muted">Manage categories, products, and user access.</p>
@@ -119,12 +119,13 @@ onScopeDispose(() => {
       @retry="users.refetch()"
       @action="open"
     />
-    <ActionDialog
-      v-if="action"
-      :action="action"
-      :categories="categoryOptions"
-      :save="save"
-      @closed="finish"
-    />
   </section>
+  <ActionDialog
+    v-if="action"
+    :action="action"
+    :categories="categoryOptions"
+    :available="available"
+    :save="save"
+    @closed="finish"
+  />
 </template>

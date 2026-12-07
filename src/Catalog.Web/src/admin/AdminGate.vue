@@ -1,58 +1,43 @@
 <script setup lang="ts">
-import { onMounted, onScopeDispose, ref, watch } from 'vue'
+import { computed, onMounted, onScopeDispose, watch } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
-import { useSession, type Account } from '../session/session'
+import { useSession } from '../session/session'
 import AdminDashboard from './AdminDashboard.vue'
 
 const session = useSession()
 const router = useRouter()
-const account = ref<Account>()
-const status = ref<'checking' | 'anonymous' | 'denied' | 'failed' | 'allowed'>('checking')
-let requestGeneration = 0
-
-async function checkAccess() {
-  const generation = ++requestGeneration
-  const authenticated = session.current.value
-  if (!authenticated) {
-    status.value = 'anonymous'
-    account.value = undefined
-    return
-  }
-
-  if (status.value !== 'allowed') status.value = 'checking'
-  try {
-    const identity = await session.ensureCurrent()
-    if (generation !== requestGeneration || authenticated !== session.current.value) return
-    account.value = identity
-    status.value = identity?.role === 'Admin' ? 'allowed' : identity ? 'denied' : 'anonymous'
-  } catch {
-    if (generation === requestGeneration) {
-      account.value = undefined
-      status.value = 'failed'
-    }
-  }
-}
+const account = computed(() => session.access.value.account)
+const status = computed(() => {
+  if (!session.current.value) return 'anonymous'
+  const access = session.access.value
+  if (access.status === 'failed') return 'failed'
+  if (access.status === 'checking' || !access.account) return 'checking'
+  return access.account.role === 'Admin' ? 'allowed' : 'denied'
+})
+const checkAccess = () => { void session.ensureCurrent() }
 
 watch(session.current, (current, previous) => {
-  account.value = undefined
   if (!current && previous) void router.replace('/login')
-  else void checkAccess()
-}, { flush: 'sync' })
+  else if (current) checkAccess()
+}, { immediate: true, flush: 'sync' })
 
 onMounted(() => {
-  void checkAccess()
   window.addEventListener('focus', checkAccess)
 })
 
 onScopeDispose(() => {
-  requestGeneration += 1
   window.removeEventListener('focus', checkAccess)
 })
 </script>
 
 <template>
-  <AdminDashboard v-if="status === 'allowed' && account && session.current.value" :key="session.current.value.generation" :account="account" />
-  <section v-else class="site-width admin-shell">
+  <AdminDashboard
+    v-if="account?.role === 'Admin' && session.current.value"
+    :key="session.current.value.generation"
+    :account="account"
+    :available="status === 'allowed'"
+  />
+  <section v-if="status !== 'allowed'" class="site-width admin-shell">
     <h1>Catalog administration</h1>
     <div v-if="status === 'checking'" class="screen-state" role="status">Checking access…</div>
     <div v-else-if="status === 'anonymous'" class="screen-state">

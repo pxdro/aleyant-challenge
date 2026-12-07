@@ -15,7 +15,7 @@ const inputId = computed(() => `filter-${props.node.id}`)
 
 <template>
   <li>
-    <div class="filter-row" :data-category="node.id">
+    <div class="filter-row">
       <button
         v-if="node.children.length"
         class="branch-expand"

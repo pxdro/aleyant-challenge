@@ -24,9 +24,11 @@ export function selectionStatus(id: string, selected: ReadonlySet<string>, nodes
 }
 
 function coveringBranch(id: string, selected: ReadonlySet<string>, nodes: ReadonlyMap<string, CategoryNode>) {
+  let branch: string | undefined
   for (let current: string | undefined = id; current; current = nodes.get(current)?.parentId) {
-    if (selected.has(current)) return current
+    if (selected.has(current)) branch = current
   }
+  return branch
 }
 
 function isDescendant(id: string, ancestor: string, nodes: ReadonlyMap<string, CategoryNode>) {
@@ -39,21 +41,20 @@ function isDescendant(id: string, ancestor: string, nodes: ReadonlyMap<string, C
 export function toggleBranch(id: string, selected: ReadonlySet<string>, nodes: ReadonlyMap<string, CategoryNode>) {
   const result = new Set(selected)
   const branch = coveringBranch(id, selected, nodes)
+  for (const current of selected) {
+    if (current === id || isDescendant(current, id, nodes)) result.delete(current)
+  }
   if (!branch) {
-    for (const current of selected) {
-      if (isDescendant(current, id, nodes)) result.delete(current)
-    }
     result.add(id)
     return result
   }
 
-  result.delete(branch)
-
-  // Replace the covering branch with its unaffected siblings along the path.
+  // A live move can leave several explicitly selected ancestors on this path.
   for (let child = id; child !== branch;) {
     const parentId = nodes.get(child)?.parentId
     const parent = parentId ? nodes.get(parentId) : undefined
     if (!parent) break
+    result.delete(parent.id)
     for (const sibling of parent.children) {
       if (sibling.id !== child) result.add(sibling.id)
     }
