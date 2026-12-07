@@ -41,7 +41,12 @@
   User management covers listing, deleting, promoting, and demoting.
   It protects the last administrator.
 - Use ASP.NET Core Identity for password hashing and its native opaque bearer ticket for this first-party demo.
-  The browser holds the ticket for the current session and signs in again after access is revoked or the app restarts.
+  Store the access ticket and its expiry in the tab's `sessionStorage` so an unexpired session survives a page reload.
+  Validate a restored session with the API before granting admin access.
+  Clear the saved session on sign-out, expiry, or when the API reports the session is invalid.
+  An app restart invalidates existing tickets, so the next protected access requires a new sign-in.
+  This keeps the existing API contract and makes the ticket readable by scripts running on the same origin.
+  Token renewal is a follow-up. Expired sessions require a new sign-in.
   Email confirmation, password recovery, and email and password editing are outside the agreed scope.
 
 ## Before production
@@ -57,7 +62,9 @@
 
 ## AI use
 
-AI assisted with reading the brief, comparing options, drafting implementation and tests, and reviewing the local package.
+AI assisted with reading the brief, comparing options, drafting implementation and tests, and running independent reviews.
 Separate builders worked on the API, Vue UI, and delivery, and the planner coordinated the shared contract.
 Pedro chose the stack, category deletion rule, multi-category behavior, public access, and account scope.
+Pedro's manual review identified the need to keep sign-in through a page reload.
+Pedro runs the integrated reviewer walkthrough before deciding whether to accept the app.
 See [WORKLOG.md](WORKLOG.md) for implementation and verification evidence.

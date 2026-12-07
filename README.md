@@ -29,6 +29,9 @@ Compose builds the API and Vue assets, so this path only requires Docker.
    Use letters, digits, `!`, `@`, or `_` to keep both Compose and the SQL connection string unambiguous.
    `BOB_PASSWORD` is the sign-in password for `bob@email.com` on the first startup of a new database.
    Keep `MSSQL_SA_PASSWORD` with that database volume.
+   Keep `.env` private and redact the passwords from `docker compose config` or container inspection output before sharing it.
+   Set a unique `COMPOSE_PROJECT_NAME` in `.env` to give this checkout its own database volume if you run another copy locally.
+   Set a different `APP_PORT` if both copies will run at once.
 3. Build and start the stack.
    Starting the database under Compose accepts the SQL Server Developer license for development and testing.
 
@@ -53,6 +56,7 @@ Database files live in the project's `catalog-data` volume.
    Expand the category tree, select **Business Essentials**, and apply the filter.
    Open **Business Cards** and check the name, description, and price range in its details.
 2. Open the admin in a separate window and sign in as `bob@email.com` with `BOB_PASSWORD`.
+   Reload the admin tab and confirm the same session can still open the admin.
    Move **Business Cards** from **Business Essentials** to **Marketing Materials**.
    In the storefront, keep the applied filter and check that **Business Cards** disappears without a reload.
    Apply **Marketing Materials** and confirm **Business Cards** appears there.
@@ -72,7 +76,8 @@ Database files live in the project's `catalog-data` volume.
    Sign in again as the second administrator after the app starts.
    Confirm **Business Cards QA** still appears only under **Marketing Materials** in the two filters.
    In **Users**, confirm that one Bob account appears and still has the User role.
-   To restore Bob's access for another walkthrough, promote Bob, sign in as Bob, and remove the test administrator.
+   To repeat the walkthrough, rename the product back to **Business Cards** and move it back to **Business Essentials**.
+   Promote Bob, sign in as Bob, and remove the test administrator.
 
 ## Stop or reset
 
@@ -89,14 +94,28 @@ dotnet test tests/Catalog.Api.Tests/Catalog.Api.Tests.csproj --configuration Rel
 ```
 
 The browser tests require Node.js 24 and a dedicated Compose stack with a fresh database.
-Set `CATALOG_BASE_URL` to that stack's loopback URL and `BOB_PASSWORD` to the value used to start it.
-Run these commands from the repository root.
+Copy `.env.example` to `.env.playwright` and set distinct local passwords and a free `APP_PORT`, such as `8081`.
+Start it from the repository root with a project name that differs from your reviewer stack.
+
+```sh
+docker compose --env-file .env.playwright -p aleyant-playwright up --build -d
+```
+
+Once the catalog responds, set `CATALOG_BASE_URL` to this stack's loopback URL and `BOB_PASSWORD` to the value from `.env.playwright`.
+Run the browser tests from the repository root.
 
 ```sh
 cd src/Catalog.Web
 npm ci
 npx playwright install chromium
 npm run test:e2e
+```
+
+From the repository root, remove the test stack and its disposable volume when finished.
+Use the same project name you used to start it.
+
+```sh
+docker compose --env-file .env.playwright -p aleyant-playwright down --volumes
 ```
 
 See [DECISIONS.md](DECISIONS.md) for the design choices and production gaps.
